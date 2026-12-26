@@ -72,6 +72,18 @@ class Outcome:
     rows: list[dict] = field(default_factory=list)
 
 
+# The pinned MA frontend passes config labels to Vue I18n as fallback messages.
+# Dynamic diagnostics are literal text, not translation expressions. Replace
+# reserved syntax with visually similar Unicode characters ONLY for rendering;
+# never transform the actual OAuth URL, identifiers, API payloads or credentials.
+_I18N_STATUS_CHARS = str.maketrans({"{": "｛", "}": "｝", "@": "＠", "$": "＄", "|": "│"})
+
+
+def display_status(text: str) -> str:
+    """Prevent a remote diagnostic from being parsed as a translation template."""
+    return text.translate(_I18N_STATUS_CHARS)
+
+
 def error_text(exc: Exception) -> str:
     """Amazon's own words where there are any, truncated where there are not."""
     if isinstance(exc, smapi_rest.SmapiError):

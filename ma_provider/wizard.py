@@ -24,6 +24,7 @@ renders that model and does not attempt to keep a second copy of the truth.
 from __future__ import annotations
 
 from dataclasses import replace
+import logging
 
 from music_assistant_models.config_entries import ConfigEntry
 from music_assistant_models.enums import ConfigEntryType
@@ -93,6 +94,15 @@ def clear_amazon_refresh() -> None:
 
 def remember(action: str, outcome: setup_ops.Outcome) -> None:
     _LAST[action] = outcome
+    if action == ACTION_SETUP:
+        # Log progress without copying remote response bodies or credentials
+        # into the container log. The complete result belongs in the admin UI.
+        log = logging.getLogger(__name__)
+        phases = ", ".join(f"{row.get('kind', 'step')}: {'ok' if row.get('ok') else 'failed'}"
+                           for row in outcome.rows) or "no completed phases"
+        log.log(logging.INFO if outcome.ok else logging.WARNING,
+                "Alexa setup result: %s (%s). See Step 5 for details.",
+                "OK" if outcome.ok else "FAILED", phases)
 
 
 def _result_label(action: str) -> str:
@@ -262,9 +272,9 @@ def _status(text: str, key: str, category: str, hidden: bool,
     return ConfigEntry(
         key=f"label_{key}",
         type=ConfigEntryType.LABEL,
-        label=text,
+        label=setup_ops.display_status(text),
         help_link=help_link,
-        description=description,
+        description=setup_ops.display_status(description) if description else None,
         required=False,
         category=category,
         hidden=hidden,

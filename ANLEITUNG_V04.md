@@ -2,6 +2,12 @@
 
 Diese Version aktualisiert ausschließlich die Alexa-Provider-Dateien in der bestehenden Installation V0.3. Kein neues Docker-Image, kein neuer Container, keine Änderungen an DDNS, Reverse Proxy, Caddy, Zertifikat, Ports oder der strikten Signaturprüfung. Die bestehende Alexa-Haussteuerung und Navidrome bleiben unverändert. V0.4 ist eine experimentelle Testversion, noch kein veröffentlichter Amazon-Skill.
 
+## V0.4.2 – Setup-Status / Vue-I18n-Hotfix
+
+Im MA-Frontend 2.17.186.post3 werden ConfigEntry-Labels als Vue-I18n-Fallback-Nachrichten verarbeitet. Enthält eine SMAPI-Antwort JSON-Klammern oder andere reservierte Zeichen, kann die Oberfläche mit `SyntaxError: 2` abbrechen, statt die Antwort zu zeigen. V0.4.2 neutralisiert die reservierten Zeichen ausschließlich in Status-Texten; API-Aufrufe, OAuth-Links, Tokens und tatsächliche IDs bleiben unverändert. Zusätzlich schreibt der Provider den Erfolg oder Misserfolg der einzelnen Setup-Phasen ohne rohe Antwortdaten ins Containerprotokoll.
+
+**Update von V0.4.1:** Nur `ma_provider/setup_ops.py` und `ma_provider/wizard.py` ersetzen, Music Assistant neu starten. Vor einem neuen Setup-Aufruf in der Alexa Developer Console prüfen, ob der private Skill bereits angelegt wurde. Ein bestehender, lokal aufgezeichneter Skill wird beim erneuten Setup weiterverwendet. Falls in Amazon ein Skill vorhanden ist, aber MA keinen Skill aufgezeichnet hat, zunächst den Zustand prüfen, um Duplikate zu vermeiden. Keine OAuth-Verbindung trennen. Drei neue Offline-Tests: `python tools/test_setup_status.py`. Das reale Browser-Rendering und der konkrete SMAPI-Fehler müssen noch auf dem NAS bestätigt werden.
+
 ## V0.4.1 – Step 4 / Step 5 Hotfix
 
 Wenn Amazon bereits **Connected** meldet, aber Step 4 trotz eingetragenem Skill-Namen keinen Fortschritt zeigt und der Setup-Knopf fehlt, lag das an einem blockierenden Alias-Zustand: der Wizard prüfte den Namen der noch nicht erstellten Alexa-Skill-Registrierung statt den Namen aus dem Music-Assistant-Formular. V0.4.1 liest den eingetragenen Namen vor der Registrierung direkt aus dem Formular bzw. der Konfiguration. Der gespeicherte Name eines existierenden Skills wird nicht umgeschrieben.

@@ -1,4 +1,4 @@
-> **DE/AT-Fork – experimentelle Testversion V0.4.1 (OAuth- und Alias-Reparatur):** [V0.4/0.4.1 Update – bestehende Synology](ANLEITUNG_V04.md) · [Synology / Container Manager – Installation](ANLEITUNG_SYNOLOGY.md) · [V0.3 Schutz-Proxy / Update](ANLEITUNG_SYNOLOGY_PROXY.md) · [Allgemeine deutsche Anleitung](ANLEITUNG_DE_AT.md). Die offizielle Ö3-Wiedergabe ist separat vom nativen Music-Skill. Die deutschsprachige private Alexa-Integration ist noch nicht auf einem österreichischen Konto bestätigt.
+> **DE/AT-Fork – experimentelle Testversion V0.4.2 (OAuth-, Alias- und Status-Reparatur):** [V0.4.x Update – bestehende Synology](ANLEITUNG_V04.md) · [Synology / Container Manager – Installation](ANLEITUNG_SYNOLOGY.md) · [V0.3 Schutz-Proxy / Update](ANLEITUNG_SYNOLOGY_PROXY.md) · [Allgemeine deutsche Anleitung](ANLEITUNG_DE_AT.md). Die offizielle Ö3-Wiedergabe ist separat vom nativen Music-Skill. Die deutschsprachige private Alexa-Integration ist noch nicht auf einem österreichischen Konto bestätigt.
 
 <p align="center">
   <img src="brand/ma-icon.svg" width="96" height="96" alt="">

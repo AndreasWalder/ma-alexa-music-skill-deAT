@@ -308,6 +308,19 @@ def test_a_failure_is_reported_as_one(monkeypatch):
     assert "Amazon rejected the manifest" in label
 
 
+def test_setup_status_with_json_error_can_be_rendered(monkeypatch):
+    monkeypatch.setattr(wizard.smapi_rest, "connected", lambda: True)
+    monkeypatch.setattr(setup_ops, "existing_music_skills", lambda exclude="": [])
+    store.update(endpoint_ok=True, alias="hausmusik", skill_id="")
+    original = 'POST /v1/skills failed: 400 {"message":"invalid @ value | $x"}'
+    wizard.remember(wizard.ACTION_SETUP, setup_ops.Outcome(False, original,
+                    [{"kind": "skill", "ok": False, "detail": original}]))
+    result = by_key(wizard.entries())["label_setup_result"].label
+    assert "400" in result and "invalid" in result
+    assert not any(c in result for c in "{}@$|")
+    assert wizard._LAST[wizard.ACTION_SETUP].detail == original
+
+
 def test_connecting_exposes_a_clickable_ephemeral_link():
     """The OAuth URL lives in help_link, not a stored field or long label."""
     store.update(endpoint_ok=True, alias="ma_alexa")
