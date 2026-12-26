@@ -2,6 +2,14 @@
 
 Diese Version aktualisiert ausschließlich die Alexa-Provider-Dateien in der bestehenden Installation V0.3. Kein neues Docker-Image, kein neuer Container, keine Änderungen an DDNS, Reverse Proxy, Caddy, Zertifikat, Ports oder der strikten Signaturprüfung. Die bestehende Alexa-Haussteuerung und Navidrome bleiben unverändert. V0.4 ist eine experimentelle Testversion, noch kein veröffentlichter Amazon-Skill.
 
+## V0.4.1 – Step 4 / Step 5 Hotfix
+
+Wenn Amazon bereits **Connected** meldet, aber Step 4 trotz eingetragenem Skill-Namen keinen Fortschritt zeigt und der Setup-Knopf fehlt, lag das an einem blockierenden Alias-Zustand: der Wizard prüfte den Namen der noch nicht erstellten Alexa-Skill-Registrierung statt den Namen aus dem Music-Assistant-Formular. V0.4.1 liest den eingetragenen Namen vor der Registrierung direkt aus dem Formular bzw. der Konfiguration. Der gespeicherte Name eines existierenden Skills wird nicht umgeschrieben.
+
+**Update von V0.4:** Nur Music Assistant stoppen und `ma_provider/provider.py`, `ma_provider/wizard.py` und `ma_provider/setup_steps.py` aus dem aktualisierten Branch ersetzen. Music Assistant starten, Alexa-Anbieter öffnen. Die erfolgreiche Amazon-Verbindung und alle Daten bleiben erhalten; nicht erneut verbinden oder trennen. Falls nötig oben den Skill-Namen eingeben, speichern und Anbieter erneut öffnen. Step 4 bestätigt den Namen und **Set up Music Assistant** wird sichtbar, sofern die übrigen Voraussetzungen erfüllt sind.
+
+Vier zusätzliche lokale Regressionstests in `python tools/test_setup_alias.py` prüfen die Blockade, eine leere Eingabe, einen bestehenden Skill-Namen sowie unveränderte Endpoint- und OAuth-Voraussetzungen. Keine Live-Skill-Erstellung ausgeführt.
+
 ## Verbesserungen
 
 - `401 invalid_client`: neu eingegebene Client-ID/Client-Secret lesen, verschlüsselte MA-Werte entschlüsseln, gegebenenfalls den gespeicherten Wert für den MA-Platzhalter `this_value_is_encrypted` abrufen. Platzhalter, leere Werte und nicht entschlüsselbare Werte werden vor dem OAuth-Aufruf abgelehnt. Keine Ausgabe der Zugangsdaten.
@@ -16,7 +24,7 @@ Diese Version aktualisiert ausschließlich die Alexa-Provider-Dateien in der bes
    https://github.com/AndreasWalder/ma-alexa-music-skill-deAT/tree/de-at-test
 2. In DSM → Container Manager → Projekt **hausmusik** stoppen (nicht löschen). Alternativ nur den Music-Assistant-Container stoppen, falls er separat verwaltet wird.
 3. Die bisherigen Provider-Dateien und die notwendigen Daten privat sichern, z. B. außerhalb des gemounteten Provider-Ordners. Keine Daten oder Secrets in GitHub laden.
-4. In File Station den Ordner `docker/hausmusik/ma_provider/` öffnen und diese sieben Dateien aus dem neuen ZIP dorthin kopieren:
+4. In File Station den Ordner `docker/hausmusik/ma_provider/` öffnen und diese acht Dateien aus dem neuen ZIP dorthin kopieren:
 
    | Datei | Aktion |
    |---|---|
@@ -27,6 +35,7 @@ Diese Version aktualisiert ausschließlich die Alexa-Provider-Dateien in der bes
    | `webserver.py` | ersetzen |
    | `wizard.py` | ersetzen |
    | `lwa_credentials.py` | neu |
+   | `setup_steps.py` | ersetzen (V0.4.1) |
 
    Die vorhandene `docker-compose.yml`, Caddyfile, `data/`, `music/`, NAS-IP, Benutzerkonten und Zertifikate **nicht überschreiben**. Keine zweite Provider-Installation anlegen.
 5. Projekt/Container starten und warten, bis der Dienst bereit ist. In MA wieder den Anbieter `ma_alexa` öffnen. **Check the endpoint** erneut prüfen. `/healthz` muss 200, `/diag`, `/captures`, `/queue` müssen 404 liefern. Eine unsignierte Music-Anfrage muss weiterhin 403 ergeben.
@@ -47,4 +56,4 @@ Bei erneutem 401: prüfen, ob ID und Secret wirklich das korrekte Paar derselben
 
 Offline: `python tools/test_lwa.py` (13 Tests), `python tools/test_regional.py` (3 Tests), `python tools/test_synology_proxy.py` (3 Tests). Python-Quellcode kompiliert. Das API-/UI-Verhalten wurde gegen den Quellcode von Music Assistant 2.9.10 und dessen festgelegtes Frontend 2.17.186.post3 geprüft. Eine Live-Amazon-Anmeldung und die vollständige MA/pytest-Suite wurden in der Arbeitsumgebung nicht ausgeführt; die benötigten Framework-Pakete fehlen. Der native Popup-/Hilfe-Link muss auf dem NAS noch praktisch getestet werden. Die neuen Tests verwenden ausschließlich Platzhalter und simulierte Amazon-Antworten.
 
-Rückbau: Nur MA/Projekt stoppen, die sieben ersetzten Dateien aus der privaten V0.3-Sicherung wiederherstellen (die neue `lwa_credentials.py` entfernen), starten und Endpoint prüfen. Die Datenordner und Schutz-Proxy-Konfiguration bleiben erhalten.
+Rückbau: Nur MA/Projekt stoppen, die ersetzten Dateien aus der privaten V0.3-Sicherung wiederherstellen (die neue `lwa_credentials.py` entfernen), starten und Endpoint prüfen. Die Datenordner und Schutz-Proxy-Konfiguration bleiben erhalten.

@@ -118,7 +118,8 @@ def _category(index: int, title: str) -> str:
     return f"Step {index + 1} - {title}"
 
 
-def entries(action: str | None = None) -> list[ConfigEntry]:
+def entries(action: str | None = None, *,
+            configured_alias: str | None = None) -> list[ConfigEntry]:
     """The whole setup form, as it stands right now.
 
     Rebuilt from scratch on every render because every step's completion is
@@ -136,7 +137,7 @@ def entries(action: str | None = None) -> list[ConfigEntry]:
     primary view either way; they survive under Advanced for re-run and
     recovery, which is the whole point of the collapse.
     """
-    state = store.load()
+    state = setup_steps.with_configured_alias(store.load(), configured_alias)
     rows = setup_steps.progress(state)
     done = {row["key"]: row["done"] for row in rows}
 

@@ -155,6 +155,18 @@ def test_a_step_that_cannot_be_reached_yet_is_hidden():
     assert "action_upload" not in shown
 
 
+def test_first_install_can_proceed_with_alias_from_ma_form(monkeypatch):
+    """The persisted alias is empty until skill creation; MA already has it."""
+    monkeypatch.setattr(wizard.smapi_rest, "connected", lambda: True)
+    monkeypatch.setattr(setup_ops, "existing_music_skills", lambda exclude="": [])
+    store.update(endpoint_ok=True, alias="", skill_id="")
+    entries = wizard.entries(configured_alias="hausmusik")
+    assert wizard.ACTION_SETUP in visible(entries)
+    assert "hausmusik" in by_key(entries)["label_alias"].label
+    assert store.load()["alias"] == ""  # rendering never alters persisted state
+    assert wizard.ACTION_SETUP not in visible(wizard.entries(configured_alias="  "))
+
+
 def test_finishing_a_step_reveals_the_next_one():
     store.update(endpoint_ok=True, alias="ma_alexa")
     shown = visible(wizard.entries())

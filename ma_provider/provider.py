@@ -383,7 +383,10 @@ async def get_config_entries(
 
     return (
         *_settings_entries(catalog_provider_options),
-        *await asyncio.to_thread(wizard.entries),
+        # Before creating the first skill, the invocation name lives in the
+        # MA form/config, not in the setup-state file written at creation.
+        *await asyncio.to_thread(
+            wizard.entries, configured_alias=str(values.get(CONF_ALIAS, regional.DEFAULT_ALIAS) or "")),
     )
 
 

@@ -222,6 +222,19 @@ STEPS: tuple[Step, ...] = (
 BY_KEY = {step.key: step for step in STEPS}
 
 
+def with_configured_alias(state: dict, configured_alias: str | None) -> dict:
+    """Use MA's actual form/config value before the private skill exists.
+
+    The persisted alias records the name used to create the skill. Requiring
+    that record *before* creation made Step 5 unreachable for a first install.
+    Use a transient view of state, never rewrite an existing skill's name or
+    mutate the setup file just for rendering a form.
+    """
+    if configured_alias is None or (state.get("skill_id") and state.get("alias")):
+        return state
+    return {**state, "alias": configured_alias.strip()}
+
+
 def progress(state: dict) -> list[dict]:
     """Each step with its completion, and whether it can be opened yet.
 
