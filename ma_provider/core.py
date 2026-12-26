@@ -2324,10 +2324,38 @@ def landing() -> Page:
 
 
 def privacy() -> Page:
-    return Page(200,
-                "<h1>Privacy</h1><p>Private, single-user development skill. Streams from a "
-                "self-hosted server. No user data is collected, stored, or shared.</p>",
-                HTML)
+    return Page(200, """<h1>Privacy / Datenschutz</h1>
+<h2>Private development skill</h2>
+<p>This service is operated by the owner of the self-hosted Music Assistant server
+for personal use. It processes information needed to connect Alexa devices,
+manage the developer skill and play music. It is not a public music service.</p>
+<p>Local configuration and storage may contain Amazon and music-server login
+credentials, OAuth client credentials, refresh tokens, session cookies, device
+identifiers, library metadata, playback queues, caches and diagnostic logs or
+request captures. Some credentials are stored in local files, so the operator
+must restrict access and protect backups. Diagnostic captures are redacted and
+pruned by the software but may contain other personal information.</p>
+<p>The service communicates with Amazon for login, device discovery, playback,
+skill management and catalog synchronization. The selected music catalog's
+artists, albums, track titles, playlists, genres and related identifiers or
+metadata are sent to Amazon for voice search. Music and artwork may be delivered
+to Alexa through the configured endpoints. The configured music server and other
+selected providers process requests according to their own policies.</p>
+<p>Only authorize accounts and libraries you control or have permission to use.
+The operator can disconnect the developer account in Music Assistant, revoke
+access in Amazon's account settings, remove the private skill and its catalogs,
+and delete local configuration, logs and backups when no longer needed. Removing
+local credentials alone does not delete data already stored at Amazon. For questions
+or removal requests contact the operator of this private server.</p>
+<h2>Hinweis auf Deutsch</h2>
+<p>Dieser private Test-Skill verarbeitet und speichert zur Anmeldung und Wiedergabe
+unter anderem Zugangsdaten, OAuth-Token, Gerätekennungen, Bibliotheksdaten,
+Warteschlangen und Diagnoseinformationen lokal. Für Sprachsuche und Wiedergabe
+werden ausgewählte Musikmetadaten und Anfragen an Amazon übermittelt. Der Betreiber
+muss den Server und Sicherungen schützen. Die Verbindung kann getrennt, der Zugriff
+bei Amazon widerrufen, der Skill samt Katalogen entfernt und lokale Daten gelöscht
+werden. Eine Löschung lokaler Daten entfernt nicht automatisch bei Amazon gespeicherte
+Daten. Ansprechpartner ist der Betreiber dieses privaten Servers.</p>""", HTML)
 
 
 def terms() -> Page:

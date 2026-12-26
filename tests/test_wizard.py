@@ -26,11 +26,13 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(subsonic, "BASE", "http://navidrome.test")
     monkeypatch.setattr(subsonic, "USER", "tester")
     wizard._LAST.clear()
+    setup_ops.cancel_amazon_link()
     # Amazon is never actually connected in these tests, so the steps that ask
     # it anything must not reach the network.
     monkeypatch.setattr(wizard.smapi_rest, "connected", lambda: False)
     yield
     wizard._LAST.clear()
+    setup_ops.cancel_amazon_link()
 
 
 def by_key(entries) -> dict:
@@ -294,16 +296,29 @@ def test_a_failure_is_reported_as_one(monkeypatch):
     assert "Amazon rejected the manifest" in label
 
 
-def test_connecting_hands_back_a_url_to_open(monkeypatch):
-    """There is no browser to redirect, so the link is the answer."""
-    monkeypatch.setattr(setup_ops, "begin_amazon_link",
-                        lambda cid, secret, origin="":
-                        setup_ops.Outcome(True, "https://amazon.test/consent"))
+def test_connecting_exposes_a_clickable_ephemeral_link():
+    """The OAuth URL lives in help_link, not a stored field or long label."""
+    store.update(endpoint_ok=True, alias="ma_alexa")
     outcome = wizard.run(wizard.ACTION_CONNECT_AMAZON,
                          {wizard.CONF_LWA_CLIENT_ID: "cid",
                           wizard.CONF_LWA_CLIENT_SECRET: "sec"})
     assert outcome.ok
-    assert "https://amazon.test/consent" in outcome.detail
+    assert "https://" not in outcome.detail
+    entry = by_key(wizard.entries())["label_amazon_approval"]
+    assert entry.help_link.startswith("https://www.amazon.com/ap/oa?")
+    assert entry.description
+    assert entry.help_link == setup_ops.pending_authorization_url()
+    setup_ops.cancel_amazon_link()
+    assert "label_amazon_approval" not in by_key(wizard.entries())
+
+
+def test_refresh_amazon_connection_updates_the_setup_rail(monkeypatch):
+    store.update(endpoint_ok=True, alias="ma_alexa")
+    assert not wizard.run(wizard.ACTION_REFRESH_AMAZON, {}).ok
+    monkeypatch.setattr(wizard.smapi_rest, "connected", lambda: True)
+    monkeypatch.setattr(setup_ops, "existing_music_skills", lambda exclude="": [])
+    assert wizard.run(wizard.ACTION_REFRESH_AMAZON, {}).ok
+    assert wizard.ACTION_SETUP in visible(wizard.entries())
 
 
 def test_an_unknown_action_does_not_raise():

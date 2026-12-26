@@ -31,6 +31,7 @@ from . import regional
 
 import json
 import logging
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -40,7 +41,7 @@ from . import setup_smapi as smapi
 from . import setup_state as store
 from . import setup_steps
 from . import smapi_rest
-from . import subsonic
+from . import subsonic, lwa_credentials
 
 logger = logging.getLogger("ma_alexa.setup")
 
@@ -217,6 +218,7 @@ def existing_music_skills(exclude: str = "") -> list[dict]:
 # purpose: it is valid for one redirect, and writing it down would leave the
 # thing that binds the authorization code to this process sitting on disk.
 _PENDING: dict = {}
+_PENDING_LOCK = threading.Lock()
 
 # How long a consent request stays answerable. Long enough to log in to Amazon
 # and read a permissions page, short enough that a link left in a browser
@@ -235,62 +237,107 @@ def begin_amazon_link(client_id: str, client_secret: str,
     """
     client_id = (client_id or "").strip()
     client_secret = (client_secret or "").strip()
-    if not (client_id and client_secret):
-        return Outcome(False, "Both the client ID and the client secret are "
-                              "needed.")
+    if (not client_id or not client_secret or
+            lwa_credentials.MASKED in (client_id, client_secret)):
+        cancel_amazon_link()
+        return Outcome(False, "Re-enter both the client ID and client secret "
+                       "from the same Login with Amazon Web Settings profile.")
     if not smapi_rest.redirect_uri().startswith("https://"):
+        cancel_amazon_link()
         return Outcome(False, "The public base URL must be an https origin "
-                              "before connecting, because Amazon will only "
-                              "redirect back to https.")
+                       "before connecting, because Amazon will only redirect back to https.")
 
     url, state, verifier = smapi_rest.begin(client_id)
-    _PENDING.clear()
-    _PENDING.update({"state": state, "verifier": verifier, "at": time.time(),
-                     "client_id": client_id, "client_secret": client_secret,
-                     "origin": origin})
+    with _PENDING_LOCK:
+        _PENDING.clear()
+        _PENDING.update({"state": state, "verifier": verifier, "at": time.time(),
+                         "client_id": client_id, "client_secret": client_secret,
+                         "origin": origin, "url": url})
     return Outcome(True, url)
 
 
+def cancel_amazon_link() -> None:
+    with _PENDING_LOCK:
+        _PENDING.clear()
+
+
+def pending_authorization_url() -> str:
+    """Expose the short-lived authorization URL only in the authenticated form."""
+    with _PENDING_LOCK:
+        if time.time() - _PENDING.get("at", 0) > CONSENT_TTL:
+            _PENDING.clear()
+        return _PENDING.get("url", "")
+
+
 def pending_origin() -> str:
-    return _PENDING.get("origin", "")
+    with _PENDING_LOCK:
+        return _PENDING.get("origin", "")
+
+
+def _take_pending(state: str) -> tuple[dict, str]:
+    # Only a matching state consumes the authorization attempt. A random public
+    # request cannot cancel an operator's in-flight consent; matching callbacks
+    # are atomic and single-use even if two arrive simultaneously.
+    with _PENDING_LOCK:
+        if not _PENDING or not state or not _constant_equal(state, _PENDING.get("state", "")):
+            return {}, "That response did not match a consent request from this service. Start again from setup."
+        pending = dict(_PENDING)
+        _PENDING.clear()
+    if time.time() - pending.get("at", 0) > CONSENT_TTL:
+        return {}, "The consent request expired. Start again from setup."
+    return pending, ""
+
+
+def _lwa_error(exc: smapi_rest.SmapiError) -> str:
+    """Never reflect credentials, tokens or arbitrary upstream error bodies."""
+    try:
+        error = json.loads(exc.body).get("error", "")
+    except (ValueError, AttributeError):
+        error = ""
+    if error == "invalid_client" or exc.status == 401:
+        return ("401 invalid_client: Amazon rejected the client credentials. "
+                "Copy Client ID and Client Secret from the same Login with Amazon "
+                "Web Settings security profile, re-enter both, and start a new consent request.")
+    if error == "invalid_grant":
+        return ("invalid_grant: The authorization code expired, was already used, "
+                "or the redirect URL does not match. Start again and check Allowed Return URLs.")
+    if error == "invalid_scope":
+        return "invalid_scope: Amazon rejected the requested permissions. Check the developer account and security profile."
+    return f"Amazon token exchange failed (HTTP {exc.status or 'unavailable'}). Start a new consent request and check the security profile."
+
+
+def reject_amazon_link(state: str, error: str) -> Outcome:
+    _, problem = _take_pending(state)
+    if problem:
+        return Outcome(False, problem)
+    if error == "access_denied":
+        return Outcome(False, "access_denied: Consent was declined. Start again if you want to connect.")
+    return Outcome(False, "Amazon did not authorize the request. Start again from setup.")
 
 
 def complete_amazon_link(code: str, state: str) -> Outcome:
-    """Exchange the authorization code Amazon sent back.
-
-    The state and the PKCE verifier are what protect this: the callback is
-    reachable from anywhere, because the operator's browser is on the public
-    internet and cannot be judged by the network rule the rest of setup uses.
-    Both are held only by this process and both are good for exactly one
-    attempt, which is why the pending record is cleared before anything is
-    checked rather than after a successful exchange.
-    """
-    pending = dict(_PENDING)
-    _PENDING.clear()
-
-    if not pending or not state or not _constant_equal(
-        state, pending.get("state", "")
-    ):
-        return Outcome(False, "That response did not match a consent request "
-                              "from this service. Start again from setup.")
-    if time.time() - pending.get("at", 0) > CONSENT_TTL:
-        return Outcome(False, "The consent request expired. Start again from "
-                              "setup.")
+    """Exchange a matching, single-use consent callback for tokens."""
+    pending, problem = _take_pending(state)
+    if problem:
+        return Outcome(False, problem)
+    if not code:
+        return Outcome(False, "No authorization code was received. Start again from setup.")
     try:
         smapi_rest.complete(code, pending["client_id"],
                             pending["client_secret"], pending["verifier"])
     except smapi_rest.SmapiError as exc:
-        return Outcome(False, error_text(exc))
+        return Outcome(False, _lwa_error(exc))
     return Outcome(True, "Connected to Amazon.")
 
 
 def _constant_equal(left: str, right: str) -> bool:
     import hmac
 
-    return hmac.compare_digest(left, right)
+    return hmac.compare_digest(left.encode("utf-8"), right.encode("utf-8"))
 
 
 def disconnect_amazon() -> Outcome:
+    cancel_amazon_link()
     smapi_rest.forget_credentials()
     return Outcome(True, "Disconnected. The refresh token was deleted.")
 

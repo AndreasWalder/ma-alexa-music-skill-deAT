@@ -40,6 +40,7 @@ ACTION_CHECK_SERVER = "action_check_server"
 ACTION_CHECK_ENDPOINT = "action_check_endpoint"
 ACTION_CONNECT_AMAZON = "action_connect_amazon"
 ACTION_DISCONNECT_AMAZON = "action_disconnect_amazon"
+ACTION_REFRESH_AMAZON = "action_refresh_amazon"
 ACTION_CREATE_SKILL = "action_create_skill"
 ACTION_FORGET_SKILL = "action_forget_skill"
 ACTION_CREATE_CATALOGS = "action_create_catalogs"
@@ -84,6 +85,10 @@ CONF_TEARDOWN_CONFIRM = "teardown_confirm"
 # stored values, so a result that is not written down somewhere is a button
 # that reports nothing at all.
 _LAST: dict[str, setup_ops.Outcome] = {}
+
+
+def clear_amazon_refresh() -> None:
+    _LAST.pop(ACTION_REFRESH_AMAZON, None)
 
 
 def remember(action: str, outcome: setup_ops.Outcome) -> None:
@@ -251,11 +256,14 @@ def _advanced_actions(state: dict, done: dict[str, bool],
 
 
 def _status(text: str, key: str, category: str, hidden: bool,
-            advanced: bool = False) -> ConfigEntry:
+            advanced: bool = False, help_link: str | None = None,
+            description: str | None = None) -> ConfigEntry:
     return ConfigEntry(
         key=f"label_{key}",
         type=ConfigEntryType.LABEL,
         label=text,
+        help_link=help_link,
+        description=description,
         required=False,
         category=category,
         hidden=hidden,
@@ -397,10 +405,21 @@ def _amazon_entries(state: dict, done: dict[str, bool], category: str,
                     "completes on its own.", category, hidden),
         ])
 
-    if text := _result_label(ACTION_CONNECT_AMAZON) or _result_label(
+    if not connected and (url := setup_ops.pending_authorization_url()):
+        built.append(_status(
+            "Amazon approval is ready. Click the help/link icon (?) here to open Amazon "
+            "if a new window did not open. Valid for 15 minutes; return here after approval.",
+            "amazon_approval", category, hidden, help_link=url,
+            description="Open the Amazon approval page using the link below. Do not share this link."))
+    if not connected:
+        built.append(_action(ACTION_REFRESH_AMAZON, "Check Amazon connection",
+                             "Refresh after approving on Amazon, without saving or reloading the provider.",
+                             category, hidden))
+    if text := _result_label(ACTION_REFRESH_AMAZON) or _result_label(ACTION_CONNECT_AMAZON) or _result_label(
         ACTION_DISCONNECT_AMAZON
     ):
-        built.append(_status(text, "amazon_result", category, hidden))
+        if not connected:
+            built.append(_status(text, "amazon_result", category, hidden))
     return built
 
 
@@ -563,17 +582,24 @@ def run(action: str, values: dict, public_base: str = "") -> setup_ops.Outcome:
         outcome = setup_ops.check_endpoint(public_base)
 
     elif action == ACTION_CONNECT_AMAZON:
+        clear_amazon_refresh()
         outcome = setup_ops.begin_amazon_link(
             str(values.get(CONF_LWA_CLIENT_ID) or ""),
             str(values.get(CONF_LWA_CLIENT_SECRET) or ""),
         )
         if outcome.ok:
-            # The URL is the answer, not a message: there is no browser here to
-            # redirect, so the operator is given the link to open themselves.
-            outcome = setup_ops.Outcome(
-                True, f"Open this to approve, then come back:\n{outcome.detail}")
+            # The actual link is ephemeral and shown via help_link, not as a
+            # long, non-selectable label or a stored config value.
+            outcome = setup_ops.Outcome(True, "Consent request started. Approve on Amazon, then return to Music Assistant.")
+
+    elif action == ACTION_REFRESH_AMAZON:
+        connected = smapi_rest.connected()
+        outcome = setup_ops.Outcome(connected, "Connected to Amazon." if connected else
+                                    "Not connected yet. Check the Amazon callback page or start a new consent request.")
 
     elif action == ACTION_DISCONNECT_AMAZON:
+        _LAST.pop(ACTION_REFRESH_AMAZON, None)
+        _LAST.pop(ACTION_CONNECT_AMAZON, None)
         outcome = setup_ops.disconnect_amazon()
 
     elif action == ACTION_CREATE_SKILL:
@@ -606,7 +632,7 @@ def run(action: str, values: dict, public_base: str = "") -> setup_ops.Outcome:
 
 
 ACTIONS = (
-    ACTION_CHECK_SERVER, ACTION_CHECK_ENDPOINT, ACTION_CONNECT_AMAZON, ACTION_DISCONNECT_AMAZON, ACTION_CREATE_SKILL,
+    ACTION_CHECK_SERVER, ACTION_CHECK_ENDPOINT, ACTION_CONNECT_AMAZON, ACTION_REFRESH_AMAZON, ACTION_DISCONNECT_AMAZON, ACTION_CREATE_SKILL,
     ACTION_FORGET_SKILL, ACTION_CREATE_CATALOGS, ACTION_UPLOAD, ACTION_ENABLE,
     ACTION_DISABLE, ACTION_TEARDOWN,
 )

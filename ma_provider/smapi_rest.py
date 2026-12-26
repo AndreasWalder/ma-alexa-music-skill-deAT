@@ -37,6 +37,7 @@ import os
 import pathlib
 import secrets
 import threading
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -106,15 +107,18 @@ def load_credentials() -> dict:
 def save_credentials(data: dict) -> None:
     path = _creds_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data))
-    # Refresh tokens do not expire on their own, so this file is as good as the
-    # developer account until it is revoked.
+    # Create the file with restrictive permissions *before* writing secrets.
+    # NamedTemporaryFile uses 0600 on POSIX; replace the old file atomically.
+    tmp = None
     try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    tmp.replace(path)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=".smapi-", delete=False) as handle:
+            tmp = pathlib.Path(handle.name)
+            json.dump(data, handle)
+        tmp.replace(path)
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
     with _LOCK:
         _ACCESS["token"] = None
         _ACCESS["expires"] = 0.0

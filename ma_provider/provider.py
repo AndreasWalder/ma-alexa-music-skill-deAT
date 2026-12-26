@@ -55,7 +55,7 @@ from music_assistant_models.player import DeviceInfo, PlayerMedia
 from music_assistant.models.player import Player
 from music_assistant.models.player_provider import PlayerProvider
 
-from . import alexapy_compat, core, regional
+from . import alexapy_compat, core, regional, lwa_credentials
 from . import push, push_auth, push_events, push_router, push_signin, settings
 from . import setup_ops, subsonic_patch
 from .bridge import BridgeClient, BridgeError, LocalBridge
@@ -318,6 +318,8 @@ async def get_config_entries(
         # worker thread and takes no `mass`, and this needs both an event loop
         # and MA's webserver to put Amazon's login pages in front of a person.
         await _run_push_sign_in(mass, instance_id, values)
+    elif action == wizard.ACTION_CONNECT_AMAZON:
+        await _run_lwa_connect(mass, instance_id, values)
     elif action == wizard.ACTION_UPLOAD:
         # The one action that is not answered here. A library crawl is minutes
         # of work, so it is handed to MA's task controller and the button
@@ -383,6 +385,43 @@ async def get_config_entries(
         *_settings_entries(catalog_provider_options),
         *await asyncio.to_thread(wizard.entries),
     )
+
+
+async def _run_lwa_connect(mass: MusicAssistant, instance_id: str | None,
+                           values: dict[str, ConfigValueType]) -> None:
+    """Resolve secure form values and open the consent URL via MA's auth event.
+
+    The public bridge still owns the validated OAuth callback. We only send
+    the auth URL to the requesting session; no new public route is introduced.
+    The wizard also supplies a temporary help link for clients without the event.
+    """
+    resolved = dict(values)
+    try:
+        for key, label in ((wizard.CONF_LWA_CLIENT_ID, "Client ID"),
+                           (wizard.CONF_LWA_CLIENT_SECRET, "Client Secret")):
+            resolved[key] = await lwa_credentials.resolve(
+                mass, instance_id, values, key, label)
+    except lwa_credentials.CredentialError as err:
+        setup_ops.cancel_amazon_link()
+        wizard.clear_amazon_refresh()
+        wizard.remember(wizard.ACTION_CONNECT_AMAZON, setup_ops.Outcome(False, str(err)))
+        return
+    outcome = await asyncio.to_thread(
+        wizard.run, wizard.ACTION_CONNECT_AMAZON, resolved,
+        str(values.get(CONF_PUBLIC_BASE) or core.PUBLIC_BASE or ""))
+    session_id = values.get("session_id")
+    if outcome.ok and isinstance(session_id, str) and session_id:
+        url = setup_ops.pending_authorization_url()
+        if url:
+            try:
+                from music_assistant.helpers.auth import AuthenticationHelper
+                AuthenticationHelper(mass, session_id).send_url(url)
+                # The pinned frontend clicks its auth anchor after 100 ms and
+                # hides it when the action returns; leave time for that click.
+                await asyncio.sleep(0.35)
+            except Exception:
+                # The clickable help link remains available; never log the URL.
+                logging.getLogger(__name__).debug("LWA auth event unavailable")
 
 
 async def _run_push_sign_in(

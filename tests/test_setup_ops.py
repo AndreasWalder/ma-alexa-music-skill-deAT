@@ -366,7 +366,7 @@ def test_an_expired_consent_request_is_refused():
 
 
 def test_a_consent_request_is_good_for_exactly_one_attempt(monkeypatch):
-    """The pending record is cleared before anything is checked, so a replayed
+    """The matching pending record is cleared before exchanging the code, so a replayed
     code cannot be exchanged a second time."""
     exchanged = []
     monkeypatch.setattr(smapi_rest, "complete",

@@ -367,20 +367,18 @@ class MaAlexaWebServer:
         """
         from . import setup_ops
 
+        headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+        state = request.query.get("state", "")
         if error := request.query.get("error"):
-            detail = f"{error}: {request.query.get('error_description', '')}"
-            return web.Response(status=400, text=f"Not connected. {detail}")
-
-        outcome = await self._in_thread(
-            setup_ops.complete_amazon_link,
-            request.query.get("code", ""),
-            request.query.get("state", ""),
-        )
+            outcome = setup_ops.reject_amazon_link(state, error)
+        else:
+            outcome = await self._in_thread(
+                setup_ops.complete_amazon_link, request.query.get("code", ""), state)
         if not outcome.ok:
-            return web.Response(status=400, text=f"Not connected. {outcome.detail}")
+            return web.Response(status=400, text=f"Not connected. {outcome.detail}", headers=headers)
         return web.Response(
             text="Connected to Amazon. You can close this page and go back to "
-                 "Music Assistant.")
+                 "Music Assistant.", headers=headers)
 
     async def icons(self, request: web.Request) -> web.StreamResponse:
         return await self.respond(request, await self._in_thread(

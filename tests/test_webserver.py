@@ -370,7 +370,7 @@ async def test_amazon_reporting_an_error_does_not_look_like_success(aio):
     setup_ops._PENDING.update({"state": "st", "verifier": "v", "at": time.time(),
                                "client_id": "cid", "client_secret": "sec"})
     response = await aio.get(
-        "/setup/oauth/callback?error=access_denied&error_description=nope")
+        "/setup/oauth/callback?error=access_denied&state=st&error_description=nope")
     assert response.status == 400
     body = await response.text()
     assert "access_denied" in body and "Connected" not in body
