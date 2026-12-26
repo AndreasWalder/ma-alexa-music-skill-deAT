@@ -1,7 +1,7 @@
-# Hausmusik DE/AT – Synology-Installation V0.2 (Test)
+# Hausmusik DE/AT – Synology-Installation V0.3 (Test)
 
 Repository: https://github.com/AndreasWalder/ma-alexa-music-skill-deAT
-Vorgesehener Testbranch: de-at-test (sobald freigegeben und veröffentlicht). Das Hauptprojekt bleibt auf dem Upstream-Stand. Das lokale ZIP kann sofort verwendet werden.
+Testbranch: de-at-test. Das Hauptprojekt bleibt auf dem Upstream-Stand. Das lokale ZIP kann sofort verwendet werden.
 
 ## Voraussetzungen
 
@@ -15,12 +15,13 @@ Vorgesehener Testbranch: de-at-test (sobald freigegeben und veröffentlicht). Da
 Öffne den Testbranch auf GitHub:
 https://github.com/AndreasWalder/ma-alexa-music-skill-deAT/tree/de-at-test
 
-Sobald der Testbranch veröffentlicht ist: Code → Download ZIP. Alternativ das bereitgestellte V0.2-ZIP verwenden. Entpacke den Inhalt des Repository-Ordners (nicht nur die YAML-Datei) z. B. in den neuen Ordner `/volume1/docker/hausmusik`. Bei anderem Volume bzw. Freigabepfad entsprechend anpassen.
+Code → Download ZIP. Für bestehende V0.2-Installationen stattdessen [V0.3-Update und Proxy-Anleitung](ANLEITUNG_SYNOLOGY_PROXY.md) befolgen. Entpacke den Inhalt des Repository-Ordners (nicht nur die YAML-Datei) z. B. in den neuen Ordner `/volume1/docker/hausmusik`. Bei anderem Volume bzw. Freigabepfad entsprechend anpassen.
 
 In File Station diese Struktur erzeugen:
 
     hausmusik/
       compose.synology.yaml
+      Caddyfile.synology
       ma_provider/         (vollständiger Provider aus GitHub)
       data/
         ma/
@@ -31,7 +32,7 @@ Der Ordner music kann später auf einen eigenen Musikordner auf dem NAS gemappt 
 
 ## Schritt 2 – Compose vor dem Start prüfen
 
-Die beigefügte `compose.synology.yaml` enthält beide Services. Sie verwendet relative Pfade, damit sie auch auf einem anderen Synology-Volume funktioniert.
+Die beigefügte `compose.synology.yaml` enthält die drei Services (inklusive des rein lokalen Caddy-Filters). Sie verwendet relative Pfade, damit sie auch auf einem anderen Synology-Volume funktioniert.
 
 Navidrome bindet zunächst sicher nur an `127.0.0.1` (NAS selbst). Für den normalen Zugriff aus dem vertrauenswürdigen Heimnetz ersetze im Compose-Dokument:
 
@@ -48,7 +49,7 @@ Music Assistant benötigt Host-Netzwerk für lokale Geräte. Daher gelten die Po
 3. Pfad zum eben angelegten Projektordner auswählen.
 4. Quelle: Compose-Datei hochladen, `compose.synology.yaml` auswählen; alternativ den Inhalt in den Editor kopieren.
 5. Keine Web-Station-Veröffentlichung anlegen. Zusammenfassung prüfen, Projekt erstellen/starten.
-6. Unter Container bzw. Projekt → Protokoll und Statistik prüfen, ob beide Dienste laufen. Der erste Image-Download dauert abhängig von der Internetleitung.
+6. Unter Container bzw. Projekt → Protokoll und Statistik prüfen, ob alle drei Dienste laufen. Der erste Image-Download dauert abhängig von der Internetleitung.
 
 Falls die ältere Docker-Oberfläche ohne Projekte installiert ist und ein autorisierter SSH-Zugang sowie Compose schon verfügbar sind, kann die Bereitstellung im Projektordner alternativ über die CLI erfolgen:
 
@@ -74,7 +75,7 @@ Falls Container Manager einen Portkonflikt, OOM, inkompatiblen CPU-Befehl, Recht
 
 ## Schritt 5 – Alexa / Öffentlicher Endpunkt
 
-Erst wenn der lokale Test funktioniert, die Einrichtung gemäß `ANLEITUNG_DE_AT.md`, Kapitel 5, fortsetzen. Dieser experimentelle eigene Music-Skill braucht einen öffentlich erreichbaren **dedizierten** HTTPS-Endpunkt mit gültigem Zertifikat und sicherer Pfad-Weiterleitung. Die mitgelieferte `Caddyfile.de-at.example` ist ein optionaler Proxy-Entwurf, kein automatisch gestarteter Container. DSM-Verwaltung, MA, Navidrome und IP-Symcon dürfen dabei nicht öffentlich exponiert werden. Insbesondere keine direkte WAN-Freigabe der Ports 5056, 8095, 4533. HTTPS-Erreichbarkeit, strikte Signaturprüfung und Amazon-Unterstützung für de-DE/AT müssen separat bestätigt werden. Verwendet der bestehende Reverse Proxy DSM, muss er die erforderlichen Pfade sicher beschränken können; ein pauschaler Hostname-Proxy auf Port 5056 genügt nicht.
+Für die geschützte Synology-Endpunkt-Konfiguration die separate [Anleitung V0.3](ANLEITUNG_SYNOLOGY_PROXY.md) befolgen. Der Caddy-Filter und der Music-Skill sind ausschließlich auf Loopback erreichbar. Der optionale öffentliche HTTPS-Zugang muss abschließend geprüft werden; nur dann die eigenen Skill-Schritte gemäß `ANLEITUNG_DE_AT.md`, Kapitel 5, durchführen.
 
 ## Radio Ö3 / IP-Symcon
 

@@ -1,0 +1,31 @@
+# The Synology reverse proxy terminates public TLS. This filter must NOT
+# listen on a LAN or WAN interface; no port mappings or extra privileges.
+{
+    admin off
+    auto_https off
+}
+
+http://:5080 {
+    bind 127.0.0.1
+
+    @read {
+        method GET HEAD
+        path / /privacy /terms /healthz /oauth/authorize /setup/oauth/callback /icons/* /stream/* /art/* /maart/*
+    }
+    handle @read {
+        reverse_proxy 127.0.0.1:5056
+    }
+
+    @write {
+        method POST
+        path / /music /oauth/authorize /oauth/token
+    }
+    handle @write {
+        reverse_proxy 127.0.0.1:5056
+    }
+
+    # Never forward admin, queue, MA realtime stream or unknown paths.
+    handle {
+        respond "Not found" 404
+    }
+}

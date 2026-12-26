@@ -2106,7 +2106,10 @@ class MaAlexaProvider(PlayerProvider):
         serving = False
         if self.config.get_value(CONF_SERVE_ENDPOINT, True):
             port = int(self.config.get_value(CONF_ENDPOINT_PORT) or DEFAULT_PORT)
-            self.webserver = MaAlexaWebServer(self.logger, port=port)
+            self.webserver = MaAlexaWebServer(
+                self.logger, port=port,
+                public_only=os.environ.get("MA_ALEXA_SYNOLOGY_PROXY") == "1",
+            )
             serving = await self.webserver.start()
 
         # Publish where the endpoint actually is, which is not the same as

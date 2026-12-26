@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from aiohttp import web
 
-from . import core, queue_api
+from . import core, queue_api, signature
 
 if TYPE_CHECKING:
     import logging
@@ -70,12 +70,14 @@ class MaAlexaWebServer:
     """The Alexa-facing HTTP endpoint, on a port of its own inside MA."""
 
     def __init__(self, logger: logging.Logger, port: int = DEFAULT_PORT,
-                 host: str | None = None) -> None:
+                 host: str | None = None, *, public_only: bool = False) -> None:
         self.logger = logger
         self.port = port
-        # None binds every interface. The proxy in front is what decides who
-        # can actually reach this, the same as for the standalone deployment.
-        self.host = host
+        # In Synology proxy mode, the dedicated Caddy filter is the only
+        # network-facing hop. The HTTP listener itself must stay on loopback.
+        # Preserve the upstream behavior for other deployment modes.
+        self.public_only = public_only
+        self.host = "127.0.0.1" if public_only else host
         self._runner: web.AppRunner | None = None
         self._site: web.TCPSite | None = None
         self._pool: ThreadPoolExecutor | None = None
@@ -96,6 +98,12 @@ class MaAlexaWebServer:
         whether a socket is free. So the bind failure is loud and specific, the
         provider keeps its players, and the log says exactly what to do.
         """
+        if self.public_only and signature.policy() != "on":
+            self.logger.error(
+                "Synology proxy mode requires VERIFY_REQUESTS=on; "
+                "refusing to start the Alexa HTTP endpoint."
+            )
+            return False
         if missing := core.missing_settings():
             self.logger.warning(
                 "Music Assistant is not serving the Alexa endpoint yet: %s still to be "
@@ -168,7 +176,7 @@ class MaAlexaWebServer:
     # -- routing ------------------------------------------------------------
 
     def _routes(self) -> list[web.RouteDef]:
-        return [
+        routes = [
             # The Alexa app opens the endpoint root in a webview, so the same
             # path has to answer both a directive and a human.
             web.post("/", self.music),
@@ -178,13 +186,10 @@ class MaAlexaWebServer:
             web.get("/terms", self.terms),
 
             web.get("/stream/{ident}/{expires}/{sig}", self.stream),
-            web.get("/mastream/{ident}/{expires}/{sig}", self.mastream),
             web.get("/art/{ident}/{expires}/{sig}", self.art),
             web.get("/maart/{ident}/{expires}/{sig}", self.maart),
 
             web.get("/healthz", self.healthz),
-            web.get("/captures", self.captures),
-            web.get("/diag", self.diag),
 
             web.get("/oauth/authorize", self.oauth_authorize_form),
             web.post("/oauth/authorize", self.oauth_authorize_submit),
@@ -198,13 +203,20 @@ class MaAlexaWebServer:
 
             web.get("/icons/{name:.*}", self.icons),
 
-            # The handoff endpoint. Kept even though the provider now publishes
-            # in process, because it is the documented contract and something
-            # other than this provider may be speaking it.
-            web.post("/queue", self.publish_queue),
-            web.post("/queue/{token}/append", self.append_queue),
-            web.get("/queue/{token}", self.show_queue),
         ]
+        if not self.public_only:
+            # The handoff endpoint is still supported for legacy standalone
+            # callers. Synology uses LocalBridge in-process, so those HTTP
+            # endpoints are not needed and are not even registered.
+            routes.extend([
+                web.get("/mastream/{ident}/{expires}/{sig}", self.mastream),
+                web.get("/captures", self.captures),
+                web.get("/diag", self.diag),
+                web.post("/queue", self.publish_queue),
+                web.post("/queue/{token}/append", self.append_queue),
+                web.get("/queue/{token}", self.show_queue),
+            ])
+        return routes
 
     # -- turning core's answers into aiohttp responses -----------------------
 

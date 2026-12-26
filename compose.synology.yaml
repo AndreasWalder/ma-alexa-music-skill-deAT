@@ -10,6 +10,7 @@ services:
     environment:
       MA_ALEXA_LOCALE: de-DE
       VERIFY_REQUESTS: "on"
+      MA_ALEXA_SYNOLOGY_PROXY: "1"
       MA_CACHE_PREFETCH: "0"
       LOG_LEVEL: info
     volumes:
@@ -29,3 +30,9 @@ services:
     volumes:
       - ./data/navidrome:/data
       - ./music:/music:ro
+  alexa-proxy:
+    image: caddy:2.11.9-alpine
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile.synology:/etc/caddy/Caddyfile:ro
