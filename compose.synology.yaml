@@ -1,0 +1,31 @@
+# Synology DSM / Container Manager: project path contains this file, ma_provider/
+# and the four local directories listed in ANLEITUNG_SYNOLOGY.md.
+# Do not expose any of these ports directly to the Internet.
+version: "3.8"
+services:
+  music-assistant:
+    image: ghcr.io/music-assistant/server:2.9.10
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      MA_ALEXA_LOCALE: de-DE
+      VERIFY_REQUESTS: "on"
+      MA_CACHE_PREFETCH: "0"
+      LOG_LEVEL: info
+    volumes:
+      - ./data/ma:/data
+      - ./ma_provider:/app/venv/lib/python3.14/site-packages/music_assistant/providers/ma_alexa:ro
+  navidrome:
+    image: navidrome/navidrome:latest
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      # Before LAN UI access change to the Synology's own stable LAN IPv4.
+      # Use the same IP in the MA Subsonic URL. Keep loopback if using SSH forwarding.
+      ND_ADDRESS: "127.0.0.1"
+      ND_PORT: "4533"
+      ND_MUSICFOLDER: "/music"
+      ND_ENABLEINSIGHTSCOLLECTOR: "false"
+    volumes:
+      - ./data/navidrome:/data
+      - ./music:/music:ro

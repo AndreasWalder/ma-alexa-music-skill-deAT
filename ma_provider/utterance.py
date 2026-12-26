@@ -27,6 +27,8 @@ have to contain it.
 
 from __future__ import annotations
 
+from . import regional
+
 # Kept alongside letters and digits because names really do contain them and
 # Alexa handles them. Everything else is dropped rather than escaped: there is
 # no escape syntax in a spoken sentence.
@@ -42,7 +44,7 @@ def sanitize(text: str) -> str:
     isalnum rather than an ASCII range, because "Kuche" and "Kuche" are not the
     same room and stripping accents renames someone's speaker.
     """
-    value = (text or "").replace("&", " and ")
+    value = (text or "").replace("&", " und " if regional.GERMAN else " and ")
     # Dropped characters become a space rather than nothing: a name split
     # across two lines would otherwise come back as one fused word.
     kept = "".join(c if (c.isalnum() or c in _KEEP) else " " for c in value)
@@ -64,8 +66,11 @@ def custom_command(alias: str, label: str, target: str | None = None) -> str:
     if not clean_label:
         raise ValueError("label is empty after sanitizing")
 
-    parts = ["ask", clean_alias, "to play the", clean_label, "playlist"]
+    if regional.GERMAN:
+        parts = ["frage", clean_alias, "spiele die Playlist", clean_label]
+    else:
+        parts = ["ask", clean_alias, "to play the", clean_label, "playlist"]
     clean_target = sanitize(target or "")
     if clean_target:
-        parts += ["on", clean_target]
+        parts += ["auf" if regional.GERMAN else "on", clean_target]
     return " ".join(parts)

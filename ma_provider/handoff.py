@@ -13,9 +13,11 @@ from __future__ import annotations
 import os
 import re
 
+from . import regional
+
 HANDOFF_PHRASES = tuple(
     p.strip().lower()
-    for p in os.environ.get("MA_HANDOFF_PHRASE", "my mix").split(",")
+    for p in os.environ.get("MA_HANDOFF_PHRASE", regional.DEFAULT_HANDOFF).split(",")
     if p.strip()
 )
 
@@ -25,7 +27,7 @@ HANDOFF_PHRASES = tuple(
 # instead of orphaning it, and so it cannot collide with a real playlist id.
 HANDOFF_ENTITY_ID = "ma-handoff"
 
-_NOISE = re.compile(r"\b(playlist|station|radio|queue)s?\b", re.I)
+_NOISE = re.compile(r"\b(playlist|station|radio|queue)s?\b|\bwiedergabeliste(?:n)?\b", re.I)
 _PUNCT = re.compile(r"[^\w\s]+")
 
 

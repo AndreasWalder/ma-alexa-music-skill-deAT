@@ -11,3 +11,5 @@ tests/live/environment.json
 tests/live/results/
 .ruff_cache/
 .env
+
+/music/

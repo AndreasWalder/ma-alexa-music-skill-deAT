@@ -19,6 +19,7 @@ from music_assistant_models.config_entries import ConfigEntry, ConfigValueOption
 from music_assistant_models.enums import ConfigEntryType
 
 from .webserver import DEFAULT_PORT
+from . import regional
 
 # Music Assistant's own names for the two it treats specially. Spelled out
 # rather than imported from `music_assistant.constants`, because importing
@@ -109,10 +110,11 @@ def _settings_entries(
             key=CONF_ALIAS,
             type=ConfigEntryType.STRING,
             label="Skill invocation name",
-            default_value="music assistant",
+            default_value=regional.DEFAULT_ALIAS,
             category=VOICE_CATEGORY,
             description=(
-                "The skill's invocation name, spoken as "
+                "Name des Skills, zum Beispiel Hausmusik. Muss zum Skill-Manifest passen."
+                if regional.GERMAN else "The skill's invocation name, spoken as "
                 "'ask <name> to play ...'. Must match the skill manifest."
             ),
             required=True,
@@ -121,7 +123,7 @@ def _settings_entries(
             key=CONF_HANDOFF_PHRASE,
             type=ConfigEntryType.STRING,
             label="Handoff phrase",
-            default_value="my mix",
+            default_value=regional.DEFAULT_HANDOFF,
             category=VOICE_CATEGORY,
             description=(
                 "The words that mean 'the queue Music Assistant just "
@@ -197,7 +199,7 @@ def _settings_entries(
             key=CONF_MA_SOURCE,
             type=ConfigEntryType.BOOLEAN,
             label="Play tracks that are not on the Subsonic server",
-            default_value=True,
+            default_value=not regional.GERMAN,
             category=VOICE_CATEGORY,
             description=(
                 "Stream anything with no Subsonic id, such as a Spotify or "
@@ -287,7 +289,7 @@ def _settings_entries(
             key=CONF_AMAZON_URL,
             type=ConfigEntryType.STRING,
             label="Amazon domain",
-            default_value="amazon.com",
+            default_value=regional.AMAZON_DOMAIN,
             category=CONNECTIONS_CATEGORY,
             required=True,
         ),

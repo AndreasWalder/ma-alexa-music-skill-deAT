@@ -251,6 +251,22 @@ def check_music_post(base: str) -> dict:
     except OSError as exc:
         return check("POST /music with a real directive", False, f"{url} failed: {exc}")
     diag = _diag(url, status, headers, body)
+    # A deliberately unsigned setup probe must be rejected in strict mode.
+    # Accept only our specific signature error, not an arbitrary proxy 403.
+    # This proves endpoint reachability, not that the proxy preserved the body.
+    if status == 403:
+        try:
+            envelope = json.loads(body)
+            payload = envelope["payload"]
+            if (envelope["header"]["name"] == "ErrorResponse"
+                    and payload["type"] == "INVALID_DIRECTIVE"
+                    and payload["message"].startswith("unverified request:")):
+                return check("POST /music with a real directive", True,
+                             "403 from the bridge: unsigned probe rejected as expected.",
+                             note="Reachability only; verify signed Alexa requests in a real test.",
+                             diag=diag)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            pass
     if status != 200:
         return check("POST /music with a real directive", False,
                      f"{url} answered {status}. A 400 here usually means the proxy "

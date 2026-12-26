@@ -27,6 +27,8 @@ code, which is why several of them take a patient retry loop.
 
 from __future__ import annotations
 
+from . import regional
+
 import json
 import logging
 import time
@@ -320,7 +322,7 @@ def create_skill(*, alias: str, public_base: str, vendor: str = "") -> Outcome:
         return Outcome(True, f"The skill already exists: {current['skill_id']}. "
                              "Nothing was created.")
 
-    word = (alias or current.get("alias") or "Music Assistant").strip()
+    word = (alias or current.get("alias") or regional.DEFAULT_ALIAS).strip()
     manifest = smapi.manifest(
         name=word.title(),
         public_base=public_base,

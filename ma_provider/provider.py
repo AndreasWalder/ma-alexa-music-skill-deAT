@@ -55,7 +55,7 @@ from music_assistant_models.player import DeviceInfo, PlayerMedia
 from music_assistant.models.player import Player
 from music_assistant.models.player_provider import PlayerProvider
 
-from . import alexapy_compat, core
+from . import alexapy_compat, core, regional
 from . import push, push_auth, push_events, push_router, push_signin, settings
 from . import setup_ops, subsonic_patch
 from .bridge import BridgeClient, BridgeError, LocalBridge
@@ -441,7 +441,7 @@ async def _run_push_sign_in(
 
     auth = push_auth.PushAuth(
         store_path=str(storage / "ma_alexa" / "push-auth.json"),
-        url=str(values.get(CONF_AMAZON_URL) or "amazon.com"),
+        url=str(values.get(CONF_AMAZON_URL) or regional.AMAZON_DOMAIN),
         email=email,
         logger=logger,
     )
@@ -459,7 +459,7 @@ async def _run_push_sign_in(
     state = await push_signin.sign_in(
         mass, auth,
         session_id=str(values.get("session_id") or ""),
-        url=str(values.get(CONF_AMAZON_URL) or "amazon.com"),
+        url=str(values.get(CONF_AMAZON_URL) or regional.AMAZON_DOMAIN),
         email=email,
         password=password,
         otp_secret=otp_secret,
@@ -490,7 +490,7 @@ class AlexaDevice:
     device_serial_number: str = ""
     _device_family: str = ""
     _cluster_members: list[str]
-    _locale: str = "en-US"
+    _locale: str = regional.LOCALE
 
 
 class MaAlexaPlayer(Player):
@@ -815,9 +815,9 @@ class MaAlexaPlayer(Player):
         # old one, which Alexa may still be holding. The bridge accepts any of
         # them; only one can be said, and it is the first.
         label = _first_phrase(
-            provider.config.get_value(CONF_HANDOFF_PHRASE), "music assistant"
+            provider.config.get_value(CONF_HANDOFF_PHRASE), regional.DEFAULT_HANDOFF
         )
-        alias = str(provider.config.get_value(CONF_ALIAS) or "ma_alexa")
+        alias = str(provider.config.get_value(CONF_ALIAS) or regional.DEFAULT_ALIAS)
         name = media.title or (items[0].name if items else "") or label
 
         offset_ms = self._seek_offset_ms(media)
@@ -2152,7 +2152,7 @@ class MaAlexaProvider(PlayerProvider):
             store_path=str(
                 pathlib.Path(self.mass.storage_path) / "ma_alexa" / "push-auth.json"
             ),
-            url=str(self.config.get_value(CONF_AMAZON_URL) or "amazon.com"),
+            url=str(self.config.get_value(CONF_AMAZON_URL) or regional.AMAZON_DOMAIN),
             email=str(self.config.get_value(CONF_USERNAME) or ""),
             logger=self.logger,
         )
@@ -2529,7 +2529,7 @@ class MaAlexaProvider(PlayerProvider):
         is playing by name and never by anything we handed it, so a name is all
         there is to match on.
         """
-        allow_ma = bool(self.config.get_value(CONF_MA_SOURCE, True))
+        allow_ma = bool(self.config.get_value(CONF_MA_SOURCE, not regional.GERMAN))
         tracks: list[str | dict[str, Any]] = []
         titles: dict[str, str] = {}
         from_ma = 0
@@ -2681,7 +2681,7 @@ class MaAlexaProvider(PlayerProvider):
         """
         username = str(self.config.get_value(CONF_USERNAME) or "")
         self.login = AlexaLogin(
-            url=str(self.config.get_value(CONF_AMAZON_URL) or "amazon.com"),
+            url=str(self.config.get_value(CONF_AMAZON_URL) or regional.AMAZON_DOMAIN),
             email=username,
             password=str(self.config.get_value(CONF_PASSWORD) or ""),
             outputpath=lambda path: path,

@@ -668,7 +668,7 @@ def match_playlist(query: str) -> dict | None:
     playlist list directly. Speech tends to append the word "playlist", and
     casing is never reliable, so both are normalized away before comparing.
     """
-    wanted = re.sub(r"\bplaylists?\b", "", query, flags=re.I).strip().lower()
+    wanted = re.sub(r"\b(?:playlists?|wiedergabelisten?)\b", "", query, flags=re.I).strip().lower()
     if not wanted:
         return None
     try:
@@ -695,11 +695,14 @@ def match_playlist(query: str) -> dict | None:
 _LIBRARY_PHRASES = frozenset({
     "my library", "my music", "all my music", "all my songs",
     "my whole library", "my entire library", "everything", "shuffle",
+    "meine musik", "meine musiksammlung", "meine bibliothek", "alle meine lieder",
+    "meine ganze musik", "alles", "zufallswiedergabe",
 })
 _FAVORITES_PHRASES = frozenset({
     "my favorites", "favorites", "my favourites", "favourites",
     "starred", "starred songs", "my starred songs",
     "liked songs", "my liked songs", "songs i like", "songs i love",
+    "meine favoriten", "favoriten", "meine lieblingslieder", "lieblingslieder",
 })
 
 
@@ -722,7 +725,7 @@ def _library_intent(spoken: str) -> str | None:
         return None
     if norm == "shuffle":
         return "rnd:all"
-    norm = re.sub(r"^(?:play|shuffle)\s+", "", norm)
+    norm = re.sub(r"^(?:play|shuffle|spiele|spiel)\s+", "", norm)
     if norm in _FAVORITES_PHRASES:
         return "star"
     if norm in _LIBRARY_PHRASES:

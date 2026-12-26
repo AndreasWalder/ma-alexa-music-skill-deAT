@@ -1,0 +1,11 @@
+# Example for Caddy on the SAME Linux host as Music Assistant.
+# Replace domain, test DNS and firewall; never open the internal ports to WAN.
+music.example.com {
+    @public path / /music /privacy /terms /healthz /oauth/authorize /oauth/token /setup/oauth/callback /icons/* /stream/* /art/* /maart/*
+    handle @public {
+        reverse_proxy 127.0.0.1:5056
+    }
+    handle {
+        respond "Not found" 404
+    }
+}

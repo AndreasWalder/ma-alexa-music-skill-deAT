@@ -37,15 +37,15 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
 
-from . import handoff
+from . import handoff, regional
 from . import subsonic
 from .stream_ref import MA_ID_PREFIX
 
 STATE_PATH = pathlib.Path(os.environ.get("CATALOG_STATE", "/data/catalog-state.json"))
 OUT_DIR = pathlib.Path(os.environ.get("CATALOG_OUT", "/tmp/catalog"))
 NOW = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
-LOCALES = [{"country": "US", "language": "en"}]
-POPULARITY = {"default": 100, "overrides": [{"locale": LOCALES[0], "value": 100}]}
+LOCALES = regional.catalog_locales()
+POPULARITY = {"default": 100, "overrides": [{"locale": locale, "value": 100} for locale in LOCALES]}
 
 # catalogId per kind. Set via env so the ids aren't baked into the image.
 CATALOGS = {
@@ -114,7 +114,7 @@ def fingerprint(entity: dict) -> str:
 def base(entity_id: str, name: str) -> dict:
     return {
         "id": entity_id,
-        "names": [{"language": "en", "value": (name or "Unknown")[:512]}],
+        "names": [{"language": regional.LANGUAGE, "value": (name or "Unknown")[:512]}],
         "popularity": POPULARITY,
         "locales": LOCALES,
     }
@@ -132,7 +132,7 @@ def station_entity(entity_id: str, artist_name: str) -> dict:
     """
     entity = base(entity_id, f"{artist_name} Radio")
     entity["names"] = [
-        {"language": "en", "value": f"{artist_name} {word}"[:512]}
+        {"language": regional.LANGUAGE, "value": f"{artist_name} {word}"[:512]}
         for word in ("Radio", "Station")
     ]
     return entity
@@ -154,7 +154,7 @@ def handoff_entity() -> dict:
     """
     entity = base(f"playlist.{handoff.HANDOFF_ENTITY_ID}", "Music Assistant")
     entity["names"] = [
-        {"language": "en", "value": phrase[:512]}
+        {"language": regional.LANGUAGE, "value": phrase[:512]}
         for phrase in handoff.HANDOFF_PHRASES
     ] or entity["names"]
     return entity
@@ -210,7 +210,7 @@ def collect(progress=None) -> dict[str, list[dict]]:
         if aid := album.get("artistId"):
             entity["artists"] = [{
                 "id": f"artist.{aid}",
-                "names": [{"language": "en",
+                "names": [{"language": regional.LANGUAGE,
                            "value": artist_name.get(aid, album.get("artist", "")) or "Unknown"}],
             }]
         out["albums"].append(entity)
@@ -237,12 +237,12 @@ def collect(progress=None) -> dict[str, list[dict]]:
                 if aid:
                     entity["artists"] = [{
                         "id": f"artist.{aid}",
-                        "names": [{"language": "en",
+                        "names": [{"language": regional.LANGUAGE,
                                    "value": artist_name.get(aid, song.get("artist", "")) or "Unknown"}],
                     }]
                 entity["albums"] = [{
                     "id": f"album.{album['id']}",
-                    "names": [{"language": "en", "value": album.get("name") or "Unknown"}],
+                    "names": [{"language": regional.LANGUAGE, "value": album.get("name") or "Unknown"}],
                 }]
                 out["tracks"].append(entity)
     log(f"tracks: {len(out['tracks'])}")
@@ -331,7 +331,7 @@ def collect_from_ma(
         first = artists[0]
         return {
             "id": eid("artist", first.item_id),
-            "names": [{"language": "en", "value": (getattr(first, "name", "") or "Unknown")[:512]}],
+            "names": [{"language": regional.LANGUAGE, "value": (getattr(first, "name", "") or "Unknown")[:512]}],
         }
 
     tell("reading artists (from Music Assistant)", 0.02)
@@ -358,7 +358,7 @@ def collect_from_ma(
         if album is not None and getattr(album, "item_id", None) is not None:
             entity["albums"] = [{
                 "id": eid("album", album.item_id),
-                "names": [{"language": "en",
+                "names": [{"language": regional.LANGUAGE,
                            "value": (getattr(album, "name", "") or "Unknown")[:512]}],
             }]
         out["tracks"].append(entity)

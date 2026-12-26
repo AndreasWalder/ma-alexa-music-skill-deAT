@@ -1,0 +1,23 @@
+# Experimental, separate instance. Do not mount an existing MA data folder.
+services:
+  music-assistant:
+    image: ghcr.io/music-assistant/server:2.9.10
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      MA_ALEXA_LOCALE: de-DE
+      VERIFY_REQUESTS: "on"
+      MA_CACHE_PREFETCH: "0"
+    volumes:
+      - ./data/ma:/data
+      - ./ma_provider:/app/venv/lib/python3.14/site-packages/music_assistant/providers/ma_alexa:ro
+  navidrome:
+    image: navidrome/navidrome:latest
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      ND_ADDRESS: "127.0.0.1"
+      ND_PORT: "4533"
+    volumes:
+      - ./data/navidrome:/data
+      - ./music:/music:ro

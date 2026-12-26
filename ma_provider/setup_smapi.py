@@ -20,6 +20,8 @@ import subprocess
 import time
 from dataclasses import dataclass
 
+from . import regional
+
 CLI_CONFIG = pathlib.Path(
     os.environ.get("ASK_CONFIG", str(pathlib.Path.home() / ".ask" / "cli_config"))
 )
@@ -296,36 +298,42 @@ def manifest(*, name: str, public_base: str, cert_type: str,
     Amazon simply never calls the endpoint.
     """
     base = public_base.rstrip("/")
+    german = regional.GERMAN
+    info = {
+        "name": name,
+        "summary": summary or ("Spiele deine eigene Musikbibliothek auf Alexa."
+                               if german else "Play your own music library on Alexa."),
+        "description": (
+            f"{name} spielt deine eigene Subsonic-kompatible Musikbibliothek auf Echo-Geräten."
+            if german else f"{name} plays a self-hosted Subsonic-compatible music "
+            "library on Echo devices, with Alexa's native player."
+        ),
+        "examplePhrases": (
+            [f"Alexa, spiele meine Musik auf {name.lower()}",
+             f"Alexa, frage {name.lower()}, spiele meine Playlist"]
+            if german else [f"Alexa, play Radiohead on {name.lower()}",
+                            f"Alexa, ask {name.lower()} to play my bedtime playlist"]
+        ),
+        "keywords": ["musik", "subsonic", "musikbibliothek"] if german
+                    else ["music", "subsonic", "self-hosted"],
+        "smallIconUri": f"{base}/icons/ma-108.png",
+        "largeIconUri": f"{base}/icons/ma-512.png",
+    }
     return {
         "manifest": {
             "manifestVersion": "1.0",
             "publishingInformation": {
-                "locales": {
-                    "en-US": {
-                        "name": name,
-                        "summary": summary or "Play your own music library on Alexa.",
-                        "description": (
-                            f"{name} plays a self-hosted Subsonic-compatible music "
-                            "library on Echo devices, with Alexa's native player."
-                        ),
-                        "examplePhrases": [
-                            f"Alexa, play Radiohead on {name.lower()}",
-                            f"Alexa, ask {name.lower()} to play my bedtime playlist",
-                        ],
-                        "keywords": ["music", "subsonic", "self-hosted"],
-                        "smallIconUri": f"{base}/icons/ma-108.png",
-                        "largeIconUri": f"{base}/icons/ma-512.png",
-                    }
-                },
+                "locales": {regional.LOCALE: info},
                 "isAvailableWorldwide": False,
-                "distributionCountries": ["US"],
+                "distributionCountries": list(regional.COUNTRIES),
                 "distributionMode": "PRIVATE",
                 # STREAMING_SERVICE is the valid manifest enum for a music provider;
                 # MUSIC_AND_AUDIO is only the display category and the API
                 # rejects it with INVALID_ENUM_VALUE.
                 "category": "STREAMING_SERVICE",
                 "testingInstructions": (
-                    "Private development-stage music skill. Requires account "
+                    "Privater Test-Skill. Kontoverknüpfung zur eigenen Musikbibliothek erforderlich."
+                    if german else "Private development-stage music skill. Requires account "
                     "linking against the operator's own bridge."
                 ),
             },
@@ -356,7 +364,7 @@ def manifest(*, name: str, public_base: str, cert_type: str,
                         {"namespace": "Alexa.UserPreference", "version": "2.0",
                          "requests": [{"name": "ReceiveFeedback"}]},
                     ],
-                    "locales": {"en-US": {
+                    "locales": {regional.LOCALE: {
                         "promptName": name,
                         "aliases": [{"name": alias} for alias in
                                     (aliases or [name.lower()])],
@@ -370,7 +378,7 @@ def manifest(*, name: str, public_base: str, cert_type: str,
                 "isChildDirected": False,
                 "isExportCompliant": True,
                 "containsAds": False,
-                "locales": {"en-US": {
+                "locales": {regional.LOCALE: {
                     "privacyPolicyUrl": f"{base}/privacy",
                     "termsOfUseUrl": f"{base}/terms",
                 }},
